@@ -5,6 +5,10 @@ import MatomoTracker
 class ReactNativeMatomoTracker: NSObject {
 
     var matomoTracker: MatomoTracker?
+    /// Max age (ms) of queued events, set only through setOfflineCacheAge.
+    /// nil = not set, so no events are dropped (the original behavior). <= 0 = no limit.
+    var offlineCacheAgeMs: Double?
+    var eventQueue: UserDefaultsQueue?
     var baseURL = "";
     var site_id = "";
     var authToken = "";
@@ -62,7 +66,8 @@ class ReactNativeMatomoTracker: NSObject {
         
         do {
             Logger.debug("Creating UserDefaultsQueue...")
-            let queue = UserDefaultsQueue(UserDefaults.standard, autoSave: true)
+            let queue = UserDefaultsQueue(UserDefaults.standard, autoSave: true, maxAge: offlineCacheAgeMs.map { $0 / 1000 })
+            eventQueue = queue
             Logger.debug("UserDefaultsQueue created successfully")
             
             Logger.debug("Creating URL from: '\(baseURL)'")
@@ -237,6 +242,23 @@ class ReactNativeMatomoTracker: NSObject {
         matomoTracker?.isOptedOut = false
     }
     
+    /// Sets the max age (ms) of queued events. Can be called before or after createTracker.
+    /// Positive = drop older events, 0 or -1 = no limit (iOS has no "disable cache" mode).
+    /// Invalid values (NaN, infinite, below -1) are ignored.
+    @objc(setOfflineCacheAge:)
+    func setOfflineCacheAge(ageMs: NSNumber) {
+        let value = ageMs.doubleValue
+        guard value.isFinite, value >= -1 else {
+            Logger.error("setOfflineCacheAge: invalid ageMs \(value), ignored")
+            return
+        }
+        offlineCacheAgeMs = value
+        let maxAge = value / 1000
+        DispatchQueue.main.async { [weak self] in
+            self?.eventQueue?.maxAge = maxAge
+        }
+    }
+
     @objc(setLogger)
     func setLogger() {
         Logger.debug("setLogger called")
