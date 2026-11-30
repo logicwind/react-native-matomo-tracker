@@ -1,3 +1,9 @@
+## 0.3.14
+
+- Added setOfflineCacheAge method to set the max age (ms) of events queued while offline. Older events are dropped instead of being sent. Supported on Android and iOS.
+- Added setOfflineCacheSize method (Android only) to set the max size (bytes) of the offline event cache. When it is full, the oldest events are deleted first.
+- Updated readme.
+
 ## 0.3.13
 
 - Fixed token_auth not being sent with trackScreen, trackEvent, trackInteraction, trackOutlink, trackSearch, trackImpression, trackGoal, trackDownload and trackCustomDimension, causing tracking failures on Matomo when a request's timestamp fell outside the server's allowed freshness window.
