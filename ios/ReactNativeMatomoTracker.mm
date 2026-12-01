@@ -33,6 +33,8 @@ RCT_EXTERN_METHOD(setVisitorId:(NSString *)id)
 
 RCT_EXTERN_METHOD(setLogger)
 
+RCT_EXTERN_METHOD(setOfflineCacheAge:(nonnull NSNumber *)ageMs)
+
 RCT_EXTERN_METHOD(startSession)
 
 RCT_EXTERN_METHOD(disableTracking)

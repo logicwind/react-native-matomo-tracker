@@ -22,6 +22,7 @@ import org.matomo.sdk.TrackMe
 import org.matomo.sdk.Tracker
 import org.matomo.sdk.TrackerBuilder
 import org.matomo.sdk.extra.TrackHelper
+import org.matomo.sdk.dispatcher.DispatcherFactory
 import timber.log.Timber
 import java.net.URL
 import java.net.URLEncoder
@@ -38,6 +39,12 @@ class ReactNativeMatomoTrackerModule(reactContext: ReactApplicationContext) :
   private var authToken: String? = null
   private var site_Id: String = ""
   private var context:ReactApplicationContext  = reactContext
+  // Max age (ms) of offline-cached events, set only through setOfflineCacheAge.
+  // null = not set, so the Matomo SDK default (24h) is left untouched.
+  private var offlineCacheAgeMs: Long? = null
+  // Max size (bytes) of the offline cache, set only through setOfflineCacheSize.
+  // null = not set, so the Matomo SDK default (4 MB) is left untouched.
+  private var offlineCacheSizeBytes: Long? = null
 
   override fun getName(): String {
     return NAME
@@ -47,6 +54,17 @@ class ReactNativeMatomoTrackerModule(reactContext: ReactApplicationContext) :
   fun setTracker(uri:String,siteId: Int) {
     if (tracker == null) {
       try {
+        // The SDK's EventDiskCache reads the cache age and size once, while the tracker is
+        // being built. Apply them from inside the dispatcher factory so they take effect on
+        // this launch, not only on the next one.
+        mMatomoTracker?.let { matomo ->
+          val baseFactory = matomo.dispatcherFactory
+          matomo.dispatcherFactory = DispatcherFactory { newTracker ->
+            offlineCacheAgeMs?.let { newTracker.offlineCacheAge = it }
+            offlineCacheSizeBytes?.let { newTracker.offlineCacheSize = it }
+            baseFactory.build(newTracker)
+          }
+        }
         tracker = TrackerBuilder.createDefault(uri, siteId)
           .build(mMatomoTracker)
         Log.e(TAG, "initialized successfully! ${tracker}")
@@ -192,6 +210,42 @@ class ReactNativeMatomoTrackerModule(reactContext: ReactApplicationContext) :
     if (tracker != null) {
       tracker?.setVisitorId(visitorId);
     }
+  }
+
+  /**
+   * Sets the max age (ms) of offline-cached events. Call before createTracker for it to apply
+   * on this launch; a later call is saved by the SDK and applies from the next launch.
+   * Positive = drop older events, 0 = no limit, -1 = disable the offline cache.
+   * Invalid values (NaN, infinite, below -1) are ignored.
+   */
+  @ReactMethod
+  @Synchronized
+  fun setOfflineCacheAge(ageMs: Double) {
+    if (ageMs.isNaN() || ageMs.isInfinite() || ageMs < -1) {
+      Log.e("setOfflineCacheAge", "Invalid ageMs: $ageMs, ignored")
+      return
+    }
+    val value = ageMs.toLong()
+    offlineCacheAgeMs = value
+    tracker?.offlineCacheAge = value
+  }
+
+  /**
+   * Sets the max size (bytes) of the offline cache. When it is full, the SDK deletes the
+   * oldest cached events first. 0 = no limit. Invalid values (NaN, infinite, negative) are
+   * ignored. Call before createTracker for it to apply on this launch; a later call is saved
+   * by the SDK and applies from the next launch.
+   */
+  @ReactMethod
+  @Synchronized
+  fun setOfflineCacheSize(sizeBytes: Double) {
+    if (sizeBytes.isNaN() || sizeBytes.isInfinite() || sizeBytes < 0) {
+      Log.e("setOfflineCacheSize", "Invalid sizeBytes: $sizeBytes, ignored")
+      return
+    }
+    val value = sizeBytes.toLong()
+    offlineCacheSizeBytes = value
+    tracker?.offlineCacheSize = value
   }
 
   @ReactMethod

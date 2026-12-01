@@ -70,6 +70,34 @@ export function enableTracking() {
 }
 
 
+/**
+ * Max age (ms) of events queued while offline or waiting to be sent. Older events are dropped
+ * instead of being sent. If never called, each SDK keeps its own behavior
+ * (Android: 24h, iOS: no limit).
+ * Positive = max age, 0 = no limit. -1 = disable the offline cache on Android, no limit on iOS.
+ * Invalid values (NaN, infinite, below -1) are ignored.
+ * Call before createTracker. On Android a later call applies from the next launch.
+ */
+export function setOfflineCacheAge(ageMs: number) {
+  if (!Number.isFinite(ageMs) || ageMs < -1) {
+    return;
+  }
+  return ReactNativeMatomoTracker.setOfflineCacheAge(ageMs);
+}
+
+/**
+ * Android only. Max size (bytes) of the offline event cache. When it is full, the oldest cached
+ * events are deleted first. If never called, the SDK default (4 MB) is kept. 0 = no limit.
+ * Invalid values (NaN, infinite, negative) are ignored. No-op on iOS.
+ * Call before createTracker to apply on this launch; later calls apply from the next launch.
+ */
+export function setOfflineCacheSize(sizeBytes: number) {
+  if (Platform.OS !== 'android' || !Number.isFinite(sizeBytes) || sizeBytes < 0) {
+    return;
+  }
+  return ReactNativeMatomoTracker.setOfflineCacheSize(sizeBytes);
+}
+
 export function setLogger() {
   return ReactNativeMatomoTracker.setLogger();
 }

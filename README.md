@@ -60,7 +60,9 @@ disableTracking,
 enableTracking,
 startSession,
 trackMediaEvent,
-trackCampaign
+trackCampaign,
+setOfflineCacheAge,
+setOfflineCacheSize
 } from '@logicwind/react-native-matomo-tracker';
 
 ```
@@ -391,6 +393,52 @@ setLogger()
 
 ```
 
+### setOfflineCacheAge()
+
+Sets the maximum age (in milliseconds) of events that are queued while the device is offline or waiting to be sent. Events older than this are dropped instead of being sent.
+
+If you never call it, each SDK keeps its own default: **Android** drops events older than 24 hours, **iOS** keeps them with no limit.
+
+| Value | Android | iOS |
+|-------|---------|-----|
+| Positive number | Drop events older than this many ms | Drop events older than this many ms |
+| `0` | No limit | No limit |
+| `-1` | Disable the offline cache | No limit |
+
+Invalid values (`NaN`, `Infinity`, below `-1`) are ignored.
+
+#### note
+Call it **before** `createTracker()`. On Android, a call made after `createTracker()` is saved and applies from the next app launch. On iOS it applies immediately.
+
+#### Example
+
+```js
+
+// Keep queued events for at most 6 hours
+setOfflineCacheAge(6 * 60 * 60 * 1000)
+createTracker("https://your-matomo-url/matomo.php","siteId")
+
+```
+
+### setOfflineCacheSize()
+
+**Android only.** Sets the maximum size (in bytes) of the offline event cache. When the cache is full, the oldest cached events are deleted first. If you never call it, the SDK default of 4 MB is kept. `0` means no limit.
+
+Invalid values (`NaN`, `Infinity`, negative numbers) are ignored. On iOS this function does nothing.
+
+#### note
+Call it **before** `createTracker()` for it to apply on the current launch. A later call applies from the next app launch.
+
+#### Example
+
+```js
+
+// Allow up to 10 MB of cached events
+setOfflineCacheSize(10 * 1024 * 1024)
+createTracker("https://your-matomo-url/matomo.php","siteId")
+
+```
+
 ### trackMediaEvent()
 
 trackMediaEvent function use to monitor user interactions with media content, such as audio or video files. It allows you to track various events related to media playback, such as play, pause, stop, seek, and complete, providing insights into user engagement with your media assets.
@@ -562,6 +610,8 @@ trackGoal(
 | [disableTracking](#disabletracking)  | -                                                         |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
 | [enableTracking](#enabletracking)    | -                                                         |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
 | [setLogger](#setlogger)              | -                                                         |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
+| [setOfflineCacheAge](#setofflinecacheage) | ageMs: Number                                        |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
+| [setOfflineCacheSize](#setofflinecachesize) | sizeBytes: Number                                  |    ✅   |  ❌  |    ✅      |   ❌     |   ✅     |
 | [trackMediaEvent](#trackmediaevent)  |  siteId: String, mediaId: String, mediaTitle: String, playerName: String, mediaType: String, mediaResource: String, mediaStatus: String,mediaLength?:String, mediaProgress?:String, mediaTTP?: String, mediaWidth?: String, mediaHeight?: String, mediaSE?: String, mediaFullScreen?:String, dimensions:Dimension                                           |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
 | [trackCampaign](#trackcampaign)      | title: String, campaignUrl: String, dimensions:[{key:string,value:string}]                         |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |
 | [trackCustomDimension](#trackcustomdimension)      | dimensions:Dimension                        |    ✅   |  ✅  |    ✅      |   ✅     |   ✅     |

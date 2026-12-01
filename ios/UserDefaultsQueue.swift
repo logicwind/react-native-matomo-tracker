@@ -12,11 +12,20 @@ public final class UserDefaultsQueue: NSObject, Queue {
     private let userDefaults: UserDefaults
     private let autoSave: Bool
     
-    init(_ userDefaults: UserDefaults, autoSave: Bool = false) {
+    /// Max age (seconds) of a queued event. Older events are dropped instead of being sent,
+    /// mirroring Android's `Tracker.setOfflineCacheAge`. `nil` or <= 0 = no limit.
+    /// Access on the main thread (MatomoTracker reads the queue there).
+    public var maxAge: TimeInterval? {
+        didSet { dropExpiredEvents() }
+    }
+
+    init(_ userDefaults: UserDefaults, autoSave: Bool = false, maxAge: TimeInterval? = nil) {
         self.userDefaults = userDefaults
         self.autoSave = autoSave
+        self.maxAge = maxAge
         self.items = (try? UserDefaultsQueue.readEvents(from: userDefaults)) ?? []
         super.init()
+        dropExpiredEvents()
     }
     
     public var eventCount: Int {
@@ -29,6 +38,7 @@ public final class UserDefaultsQueue: NSObject, Queue {
     }
     
     public func first(limit: Int, completion: (_ items: [Event])->()) {
+        dropExpiredEvents()
         let amount = [limit,eventCount].min()!
         let dequeuedItems = Array(items[0..<amount])
         completion(dequeuedItems)
@@ -41,6 +51,19 @@ public final class UserDefaultsQueue: NSObject, Queue {
     
     public func save() throws {
         try UserDefaultsQueue.write(items, to: userDefaults)
+    }
+
+    /// Removes events older than `maxAge`. Events whose date can't be read are kept.
+    private func dropExpiredEvents() {
+        guard let maxAge = maxAge, maxAge > 0, !items.isEmpty else { return }
+        let cutoff = Date().addingTimeInterval(-maxAge)
+        let kept = items.filter { event in
+            guard let date = UserDefaultsQueue.eventDate(event) else { return true }
+            return date >= cutoff
+        }
+        if kept.count != items.count {
+            items = kept
+        }
     }
 }
 
@@ -59,5 +82,13 @@ extension UserDefaultsQueue {
         let data = try encoder.encode(events)
         userDefaults.set(data, forKey: userDefaultsKey)
     }
-    
+
+    /// `Event.date` is internal to MatomoTracker, so read it from the encoded event.
+    /// `JSONEncoder`'s default date strategy writes seconds since the reference date (2001-01-01).
+    static func eventDate(_ event: Event) -> Date? {
+        guard let data = try? JSONEncoder().encode(event),
+              let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+              let seconds = json["date"] as? Double else { return nil }
+        return Date(timeIntervalSinceReferenceDate: seconds)
+    }
 }
